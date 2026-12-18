@@ -18,6 +18,10 @@ button,input,select{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 .scroll{overflow-x:auto}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.stabs{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 12px}
+.stabs a{padding:7px 14px;border:1.5px solid var(--c);border-radius:999px;color:var(--c);text-decoration:none;font-weight:600;font-size:15px}
+.stabs a[aria-current]{background:var(--c);color:#fff}
+.stabs em{font-style:normal;opacity:.75;font-weight:500;margin-left:2px}
 </style>
 </head>
 <body>
@@ -78,7 +82,7 @@ h2.sec{font-size:15px;font-weight:600;color:var(--mut);margin-bottom:10px}
 </style>
 <nav class="ctl" aria-label="Điều hướng"><div class="wrap">
  <div class="tabs" id="tabs">
-  <a href="#tin-tuc">Tin tức</a><a href="#loi-hua">Lời hứa</a><a href="#du-luat">Dự luật</a><a href="#dang-phai">Đảng phái</a>
+  <a href="#tin-tuc">Tin tức</a><a href="#bao">Theo báo</a><a href="#loi-hua">Lời hứa</a><a href="#du-luat">Dự luật</a><a href="#dang-phai">Đảng phái</a>
  </div>
  <input id="q" type="search" placeholder="Tìm: thuế, cảnh sát, SRL…" aria-label="Tìm kiếm">
  <select id="topic" aria-label="Chủ đề"></select>
@@ -168,16 +172,18 @@ footer ul{padding-left:18px;margin:8px 0}
 
 <script>
 {
-const TOPICS={"toi-pham":"Tội phạm & an ninh","nha-thue":"Nhà ở & thuế","kinh-te":"Kinh tế & ngân sách","giao-thong":"Giao thông & hạ tầng","viec-lam":"Việc làm & doanh nghiệp","nang-luong":"Năng lượng & môi trường","y-te-giao-duc":"Y tế & giáo dục","xa-hoi":"Xã hội & cộng đồng","chinh-phu":"Bộ máy chính phủ"};
+const TOPICS={"toi-pham":"Tội phạm & an ninh","nha-thue":"Nhà ở & thuế","kinh-te":"Kinh tế & ngân sách","giao-thong":"Giao thông & hạ tầng","viec-lam":"Việc làm & doanh nghiệp","nang-luong":"Năng lượng & môi trường","y-te-giao-duc":"Y tế & giáo dục","xa-hoi":"Xã hội & cộng đồng","chinh-phu":"Bộ máy chính phủ","doi-song":"Đời sống & khác"};
 const ST={chua:["Chưa bắt đầu","var(--grey)"],dang:["Đang thực hiện","var(--teal)"],xong:["Đã hoàn thành","#2f7d32"],sua:["Đã điều chỉnh","var(--gold)"],bo:["Bị bỏ / thất hứa","var(--claret)"]};
 const STAGES=[["du-kien","Dự kiến trình"],["da-trinh","Đã trình"],["ha-vien","Qua Hạ viện"],["thuong-vien","Qua Thượng viện"],["thanh-luat","Thành luật"]];
-const D={promises:[],news:[],bills:[],parties:[],parl:null,meta:null};
+const D={promises:[],news:[],bills:[],parties:[],feed:[],parl:null,meta:null};
+const SRC={abc:{name:"ABC News",col:"#1f6f8b",home:"https://www.abc.net.au/news/vic"},age:{name:"The Age",col:"#0a3d62",home:"https://www.theage.com.au/national/victoria"},hs:{name:"Herald Sun",col:"#a4161a",home:"https://www.heraldsun.com.au/news/victoria"}};
+const PUBLIC=true;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const safeUrl=u=>/^https:\/\//.test(u||"")?u:"";
 const fmt=d=>{if(!d)return"";const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(d);return m?`${+m[3]}/${+m[2]}/${m[1]}`:esc(d)};
 const tlab=t=>TOPICS[t]||t||"Khác";
-let state={view:"tin-tuc",q:"",topic:""};
+let state={view:"tin-tuc",q:"",topic:"",src:"abc"};
 try{const s=JSON.parse(localStorage.getItem("vicf")||"{}");state.topic=s.topic||""}catch(e){}
 
 $("topic").innerHTML='<option value="">Tất cả chủ đề</option>'+Object.entries(TOPICS).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");
@@ -256,6 +262,22 @@ function vArticle(){
  const label=srcNote(x);
  return `<article class="art"><a class="back" href="#tin-tuc">← Tin tức</a><div class="meta"><time>${fmt(x.date)}</time><span class="tag">${esc(tlab(x.topic))}</span>${x.kind==="thong-cao"?'<span class="tag">Thông cáo chính phủ</span>':""}</div><h1>${esc(x.title)}</h1><p class="lede">${esc(x.summary)}</p><div class="body">${body}</div>${x.why?`<div class="note why"><b>Điều này có ý nghĩa gì</b>${esc(x.why)}</div>`:""}<div class="note">${label}</div>${u?`<a class="orig" href="${esc(u)}" rel="noopener">Mở bài gốc (${esc(x.source_name||"tiếng Anh")})</a>`:""}</article>`;
 }
+function vFeed(){
+ const cur=SRC[state.src]?state.src:"abc";
+ const cnt=k=>D.feed.filter(x=>x.src===k&&match(x)).length;
+ const tabs=`<div class="stabs" role="tablist">${Object.keys(SRC).map(k=>`<a href="#bao-${k}" role="tab" style="--c:${SRC[k].col}"${k===cur?' aria-current="page"':""}>${SRC[k].name} <em>${cnt(k)}</em></a>`).join("")}</div>`;
+ const L=D.feed.filter(x=>x.src===cur&&match(x)).sort((a,b)=>((b.date||"")+(b.time||"")).localeCompare((a.date||"")+(a.time||"")));
+ const intro=`<p class="meta" style="margin:0 0 14px">Mọi tin mới về Victoria trên ${SRC[cur].name}, mỗi bài được Claude viết lại bằng tiếng Việt. <a href="${SRC[cur].home}" rel="noopener">Trang gốc →</a></p>`;
+ if(!L.length){const pw=cur!=="abc";return tabs+intro+`<p class="empty">${state.q||state.topic?"Không có bài nào khớp bộ lọc.":PUBLIC&&pw?`Bài của ${SRC[cur].name} có tường phí (paywall) và chỉ đọc được qua thẻ thư viện của tác giả trang, nên không được đăng công khai ở đây.`:"Chưa có bài nào. Danh sách sẽ được bổ sung ở lần cập nhật hằng ngày tiếp theo."}</p>`}
+ const days=[...new Set(L.map(x=>x.date||""))];
+ return tabs+intro+days.map(d=>`<h2 class="groupH">${d?fmt(d):"Không rõ ngày"}</h2><div class="list">${L.filter(x=>(x.date||"")===d).map(x=>{const has=Array.isArray(x.body)&&x.body.length;const h=`#tb-${encodeURIComponent(x.id)}`;return `<article class="item"><time>${esc(x.time||"")}</time><div><h3>${has?`<a href="${h}">${esc(x.title)}</a>`:esc(x.title)}</h3>${x.title_en?`<div class="meta" style="margin:-2px 0 6px">${esc(x.title_en)}</div>`:""}<p>${esc(x.summary)}</p><div class="meta"><span class="tag">${esc(tlab(x.topic))}</span>${has?`<a class="more" href="${h}">Đọc chi tiết →</a>`:""}${safeUrl(x.url)?`<a href="${esc(safeUrl(x.url))}" rel="noopener">Bài gốc</a>`:""}</div></div></article>`}).join("")}</div>`).join("");
+}
+function vFeedArticle(){
+ const x=D.feed.find(n=>n.id===state.art);const sk=x&&SRC[x.src]?x.src:"abc";
+ if(!x)return notFound("bao","Theo báo");
+ const u=safeUrl(x.url),sn=SRC[sk].name;
+ return `<article class="art"><a class="back" href="#bao-${sk}">← ${sn}</a><div class="meta"><time>${fmt(x.date)}${x.time?" "+esc(x.time):""}</time><span class="tag" style="background:${SRC[sk].col};color:#fff">${sn}</span><span class="tag">${esc(tlab(x.topic))}</span></div><h1>${esc(x.title)}</h1>${x.title_en?`<p class="meta">${esc(x.title_en)}</p>`:""}<p class="lede">${esc(x.summary)}</p><div class="body">${bodyHtml(x.body)}</div>${x.why?`<div class="note why"><b>Điều này có ý nghĩa gì</b>${esc(x.why)}</div>`:""}<div class="note">Bài viết lại bằng tiếng Việt, tổng hợp từ ${esc(sn)}${x.extra_sources?" và "+esc(x.extra_sources):""}. Đây không phải bản dịch nguyên văn.</div>${u?`<a class="orig" href="${esc(u)}" rel="noopener">Mở bài gốc (${esc(sn)})</a>`:""}</article>`;
+}
 function vPromises(){
  const L=D.promises.filter(match);
  if(!L.length)return empty("lời hứa");
@@ -277,16 +299,16 @@ function mountQA(){const art=document.querySelector("#view .art");if(!art)return
   if(p.at){const t=document.createElement("div");t.className="meta";t.style.marginTop="6px";t.textContent="Hỏi ngày "+fmt(String(p.at).slice(0,10));a.append(t)}
   sec.append(q,a)});art.append(sec)}
 function render(){
- const detail=["bai","hua","luat","dang"].includes(state.view);
+ const detail=["bai","hua","luat","dang","tb"].includes(state.view);
  if(detail&&document.activeElement&&document.activeElement.id==="qaIn"&&state._k===qaKey()){renderTop();return}
  state._k=qaKey();
  renderTop();
- $("view").innerHTML=state.view==="bai"?vArticle():state.view==="hua"?vPromise():state.view==="luat"?vBill():state.view==="dang"?vParty():state.view==="dang-phai"?vParties():state.view==="loi-hua"?vPromises():state.view==="du-luat"?vBills():vNews();
- document.querySelectorAll("#tabs a").forEach(a=>{if(a.getAttribute("href")==="#"+state.view)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
+ $("view").innerHTML=state.view==="tb"?vFeedArticle():state.view==="bao"?vFeed():state.view==="bai"?vArticle():state.view==="hua"?vPromise():state.view==="luat"?vBill():state.view==="dang"?vParty():state.view==="dang-phai"?vParties():state.view==="loi-hua"?vPromises():state.view==="du-luat"?vBills():vNews();
+ const tv=state.view==="tb"?"bao":state.view;document.querySelectorAll("#tabs a").forEach(a=>{if(a.getAttribute("href")==="#"+tv)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
  if(detail)mountQA();
  $("clear").hidden=!(state.q||state.topic);
 }
-function route(){const h=location.hash.slice(1);const m=h==="dang-phai"?null:/^(bai|hua|luat|dang)-(.+)$/.exec(h);if(m){state.view=m[1];state.art=decodeURIComponent(m[2]);render();scrollTo(0,document.querySelector(".ctl").offsetTop);return}state.view=["tin-tuc","loi-hua","du-luat","dang-phai"].includes(h)?h:"tin-tuc";render()}
+function route(){const h=location.hash.slice(1);const m=h==="dang-phai"?null:/^(bai|hua|luat|dang|tb)-(.+)$/.exec(h);if(m){state.view=m[1];state.art=decodeURIComponent(m[2]);render();scrollTo(0,document.querySelector(".ctl").offsetTop);return}const b=/^bao(?:-(abc|age|hs))?$/.exec(h);if(b){state.view="bao";if(b[1])state.src=b[1];render();return}state.view=["tin-tuc","loi-hua","du-luat","dang-phai"].includes(h)?h:"tin-tuc";render()}
 window.addEventListener("hashchange",route);
 $("q").addEventListener("input",e=>{state.q=e.target.value.trim();render()});
 $("topic").addEventListener("change",e=>{state.topic=e.target.value;try{localStorage.setItem("vicf",JSON.stringify({topic:state.topic}))}catch(x){}render()});
@@ -296,7 +318,7 @@ $("topics").addEventListener("click",e=>{const b=e.target.closest(".trow");if(!b
 route();
 
 fetch("data.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(j=>{
- D.news=j.news||[];D.promises=j.promises||[];D.bills=j.bills||[];D.parties=j.parties||[];D.meta=j.meta||null;D.parl=j.parliament||null;Object.assign(QAP,j.qa||{});D.loaded=true;render();
+ D.news=j.news||[];D.feed=j.feed||[];D.promises=j.promises||[];D.bills=j.bills||[];D.parties=j.parties||[];D.meta=j.meta||null;D.parl=j.parliament||null;Object.assign(QAP,j.qa||{});D.loaded=true;render();
 }).catch(e=>{console.error(e);$("upd").textContent="Chưa tải được dữ liệu";$("view").innerHTML='<p class="empty">Không tải được dữ liệu. Hãy thử tải lại trang.</p>'});
 }
 </script>
