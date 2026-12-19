@@ -172,7 +172,7 @@ footer ul{padding-left:18px;margin:8px 0}
 
 <script id="errcatch">window.onerror=function(m,u,l){var e=document.getElementById("view");if(e)e.innerHTML="<p class=\"empty\">Trình duyệt báo lỗi: "+String(m).replace(/</g,"&lt;")+" (dòng "+l+")</p>"};</script>
 <script>
-{
+(function(){
 const TOPICS={"toi-pham":"Tội phạm & an ninh","nha-thue":"Nhà ở & thuế","kinh-te":"Kinh tế & ngân sách","giao-thong":"Giao thông & hạ tầng","viec-lam":"Việc làm & doanh nghiệp","nang-luong":"Năng lượng & môi trường","y-te-giao-duc":"Y tế & giáo dục","xa-hoi":"Xã hội & cộng đồng","chinh-phu":"Bộ máy chính phủ","doi-song":"Đời sống & khác"};
 const ST={chua:["Chưa bắt đầu","var(--grey)"],dang:["Đang thực hiện","var(--teal)"],xong:["Đã hoàn thành","#2f7d32"],sua:["Đã điều chỉnh","var(--gold)"],bo:["Bị bỏ / thất hứa","var(--claret)"]};
 const STAGES=[["du-kien","Dự kiến trình"],["da-trinh","Đã trình"],["ha-vien","Qua Hạ viện"],["thuong-vien","Qua Thượng viện"],["thanh-luat","Thành luật"]];
@@ -321,7 +321,7 @@ route();
 fetch("data.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(j=>{
  D.news=j.news||[];D.feed=j.feed||[];D.promises=j.promises||[];D.bills=j.bills||[];D.parties=j.parties||[];D.meta=j.meta||null;D.parl=j.parliament||null;Object.assign(QAP,j.qa||{});D.loaded=true;render();
 }).catch(e=>{console.error(e);$("upd").textContent="Chưa tải được dữ liệu";$("view").innerHTML='<p class="empty">Không tải được dữ liệu. Hãy thử tải lại trang.</p>'});
-}
+})();
 </script>
 </body>
 </html>
