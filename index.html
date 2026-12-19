@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;800&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--card:light-dark(#fff6f2,#261d19);--ink:light-dark(#1a1817,#f3e9e4);--mut:light-dark(#5c524d,#b5a8a1);--line:light-dark(#ecc9be,#3d302a);--teal:light-dark(#0d7680,#3fb6bf);--claret:light-dark(#990f3d,#e2557f);--gold:light-dark(#a86400,#e0a040);--grey:light-dark(#8a807b,#7d726c)}
+:root{color-scheme:light dark;--bg:#ffe3dc;--card:#fff6f2;--ink:#1a1817;--mut:#5c524d;--line:#ecc9be;--teal:#0d7680;--claret:#990f3d;--gold:#a86400;--grey:#8a807b}@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#1c1512;--card:#261d19;--ink:#f3e9e4;--mut:#b5a8a1;--line:#3d302a;--teal:#3fb6bf;--claret:#e2557f;--gold:#e0a040;--grey:#7d726c}}:root[data-theme=dark]{--bg:#1c1512;--card:#261d19;--ink:#f3e9e4;--mut:#b5a8a1;--line:#3d302a;--teal:#3fb6bf;--claret:#e2557f;--gold:#e0a040;--grey:#7d726c}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip}
@@ -170,6 +170,7 @@ footer ul{padding-left:18px;margin:8px 0}
  </ul>
 </div></footer>
 
+<script id="errcatch">window.onerror=function(m,u,l){var e=document.getElementById("view");if(e)e.innerHTML="<p class=\"empty\">Trình duyệt báo lỗi: "+String(m).replace(/</g,"&lt;")+" (dòng "+l+")</p>"};</script>
 <script>
 {
 const TOPICS={"toi-pham":"Tội phạm & an ninh","nha-thue":"Nhà ở & thuế","kinh-te":"Kinh tế & ngân sách","giao-thong":"Giao thông & hạ tầng","viec-lam":"Việc làm & doanh nghiệp","nang-luong":"Năng lượng & môi trường","y-te-giao-duc":"Y tế & giáo dục","xa-hoi":"Xã hội & cộng đồng","chinh-phu":"Bộ máy chính phủ","doi-song":"Đời sống & khác"};
