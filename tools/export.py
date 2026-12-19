@@ -6,6 +6,11 @@ RAW_DIR holds news.txt, feed.txt, promises.txt, bills.txt, parties.txt, meta.txt
 (one JSON object per line, as written by db_list with as_file=true; a line may
 start with a notice before the JSON object).
 
+If RAW_DIR also holds secret.txt (doc id "key" with field "password"), a second
+file data_pr.json is written next to OUT_JSON: the private view (The Age / Herald
+Sun feed, pr_only news, *_pr overrides, their Q&A), encrypted with AES-256-GCM
+using a key from PBKDF2-SHA256(password). Only the owner can open it on the site.
+
 Public rules:
 - feed: keep only src "abc" (The Age / Herald Sun come via library access)
 - drop docs with pr_only (stories that came only from PressReader / library access)
@@ -14,7 +19,7 @@ Public rules:
 - meta: drop pressreader_status
 - qa: grouped by key "<view>:<id>", only for items that are public
 """
-import json, os, sys
+import base64, json, os, sys
 
 PRIVATE = {"body_pr", "why_pr", "extra_sources_pr", "pr_only"}
 
@@ -89,9 +94,59 @@ def main(raw, out):
         src = [s for s in (x.get("sources") or []) if isinstance(s, dict) and str(s.get("url", "")).startswith("https://")]
         qa.setdefault(key, []).append({"q": x["q"], "a": x["a"], "sources": src[:6], "at": x.get("at", "")})
     res["qa"] = qa
+    write_private(raw, out, public_ids)
     with open(out, "w", encoding="utf-8") as f:
         json.dump(res, f, ensure_ascii=False, separators=(",", ":"))
     print(f"news={len(res['news'])} promises={len(res['promises'])} bills={len(res['bills'])} parties={len(res['parties'])} feed={len(res['feed'])} qa_keys={len(qa)} -> {out}")
+
+
+ITER = 150000
+
+
+def write_private(raw, out, public_ids):
+    sec = {d["id"]: d.get("data") or {} for d in load(raw, "secret")}
+    pw = str(sec.get("key", {}).get("password", ""))
+    if not pw:
+        print("no secret -> data_pr.json not written")
+        return
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+    from cryptography.hazmat.primitives import hashes
+    P = {"news": [], "feed": [], "over": {}, "qa": {}}
+    for c in ["news", "promises", "bills", "feed"]:
+        for d in load(raw, c):
+            x = dict(d.get("data") or {})
+            x["id"] = d["id"]
+            if (c == "feed" and x.get("src") in ("age", "hs")) or (c == "news" and x.get("pr_only")):
+                for k, v in (("body_pr", "body"), ("why_pr", "why"), ("extra_sources_pr", "extra_sources")):
+                    if x.get(k):
+                        x[v] = x[k]
+                for k in PRIVATE:
+                    x.pop(k, None)
+                P[c].append(x)
+                continue
+            o = {}
+            for k, v in (("body_pr", "body"), ("why_pr", "why"), ("extra_sources_pr", "extra_sources")):
+                if x.get(k):
+                    o[v] = x[k]
+            if o:
+                P["over"].setdefault(c, {})[d["id"]] = o
+    for d in sorted(load(raw, "qa"), key=lambda d: str((d.get("data") or {}).get("at", ""))):
+        x = d.get("data") or {}
+        key = str(x.get("key", ""))
+        kind, _, item = key.partition(":")
+        if item in public_ids.get(kind, set()) or not x.get("q") or not x.get("a"):
+            continue
+        src = [s for s in (x.get("sources") or []) if isinstance(s, dict) and str(s.get("url", "")).startswith("https://")]
+        P["qa"].setdefault(key, []).append({"q": x["q"], "a": x["a"], "sources": src[:6], "at": x.get("at", "")})
+    salt, iv = os.urandom(16), os.urandom(12)
+    kdf = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=ITER)
+    ct = AESGCM(kdf.derive(pw.encode())).encrypt(iv, json.dumps(P, ensure_ascii=False, separators=(",", ":")).encode(), None)
+    b = lambda v: base64.b64encode(v).decode()
+    pout = os.path.join(os.path.dirname(os.path.abspath(out)), "data_pr.json")
+    with open(pout, "w") as f:
+        json.dump({"v": 1, "iter": ITER, "salt": b(salt), "iv": b(iv), "ct": b(ct)}, f)
+    print(f"private: feed={len(P['feed'])} news={len(P['news'])} over={sum(len(v) for v in P['over'].values())} qa_keys={len(P['qa'])} -> {pout}")
 
 
 if __name__ == "__main__":

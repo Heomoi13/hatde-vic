@@ -19,6 +19,7 @@ button,input,select{font:inherit;color:inherit}
 .scroll{overflow-x:auto}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .stabs{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 12px}
+.pwf{max-width:420px;padding:16px;border:1px solid var(--line);border-radius:10px;background:var(--card)}.pwf input{width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;margin:8px 0;background:#fff;color:#111}.pwf button,.lnk{font:inherit;cursor:pointer}.pwf button{padding:9px 18px;border:0;border-radius:8px;background:var(--ink);color:var(--bg);font-weight:600}.lnk{background:none;border:0;padding:0;color:inherit;text-decoration:underline}
 .stabs a{padding:7px 14px;border:1.5px solid var(--c);border-radius:999px;color:var(--c);text-decoration:none;font-weight:600;font-size:15px}
 .stabs a[aria-current]{background:var(--c);color:#fff}
 .stabs em{font-style:normal;opacity:.75;font-weight:500;margin-left:2px}
@@ -268,8 +269,8 @@ function vFeed(){
  const cnt=k=>D.feed.filter(x=>x.src===k&&match(x)).length;
  const tabs=`<div class="stabs" role="tablist">${Object.keys(SRC).map(k=>`<a href="#bao-${k}" role="tab" style="--c:${SRC[k].col}"${k===cur?' aria-current="page"':""}>${SRC[k].name} <em>${cnt(k)}</em></a>`).join("")}</div>`;
  const L=D.feed.filter(x=>x.src===cur&&match(x)).sort((a,b)=>((b.date||"")+(b.time||"")).localeCompare((a.date||"")+(a.time||"")));
- const intro=`<p class="meta" style="margin:0 0 14px">Mọi tin mới về Victoria trên ${SRC[cur].name}, mỗi bài được Claude viết lại bằng tiếng Việt. <a href="${SRC[cur].home}" rel="noopener">Trang gốc →</a></p>`;
- if(!L.length){const pw=cur!=="abc";return tabs+intro+`<p class="empty">${state.q||state.topic?"Không có bài nào khớp bộ lọc.":PUBLIC&&pw?`Bài của ${SRC[cur].name} có tường phí (paywall) và chỉ đọc được qua thẻ thư viện của tác giả trang, nên không được đăng công khai ở đây.`:"Chưa có bài nào. Danh sách sẽ được bổ sung ở lần cập nhật hằng ngày tiếp theo."}</p>`}
+ const intro=`<p class="meta" style="margin:0 0 14px">Mọi tin mới về Victoria trên ${SRC[cur].name}, mỗi bài được Claude viết lại bằng tiếng Việt. <a href="${SRC[cur].home}" rel="noopener">Trang gốc →</a>${UNLOCKED&&cur!=="abc"?` · Đã mở khóa <button type="button" class="lnk" data-lock>Khóa lại</button>`:""}</p>`;
+ if(!L.length){const pw=cur!=="abc";return tabs+intro+`<p class="empty">${state.q||state.topic?"Không có bài nào khớp bộ lọc.":PUBLIC&&pw&&!UNLOCKED?lockForm(SRC[cur].name):"Chưa có bài nào. Danh sách sẽ được bổ sung ở lần cập nhật hằng ngày tiếp theo."}</p>`}
  const days=[...new Set(L.map(x=>x.date||""))];
  return tabs+intro+days.map(d=>`<h2 class="groupH">${d?fmt(d):"Không rõ ngày"}</h2><div class="list">${L.filter(x=>(x.date||"")===d).map(x=>{const has=Array.isArray(x.body)&&x.body.length;const h=`#tb-${encodeURIComponent(x.id)}`;return `<article class="item"><time>${esc(x.time||"")}</time><div><h3>${has?`<a href="${h}">${esc(x.title)}</a>`:esc(x.title)}</h3>${x.title_en?`<div class="meta" style="margin:-2px 0 6px">${esc(x.title_en)}</div>`:""}<p>${esc(x.summary)}</p><div class="meta"><span class="tag">${esc(tlab(x.topic))}</span>${has?`<a class="more" href="${h}">Đọc chi tiết →</a>`:""}${safeUrl(x.url)?`<a href="${esc(safeUrl(x.url))}" rel="noopener">Bài gốc</a>`:""}</div></div></article>`}).join("")}</div>`).join("");
 }
@@ -292,7 +293,18 @@ function vBills(){
 }
 function empty(w){return `<p class="empty">${state.q||state.topic?`Không có ${w} nào khớp bộ lọc.`:`Chưa có ${w} nào. Dữ liệu sẽ được bổ sung ở lần cập nhật hằng ngày tiếp theo.`}</p>`}
 
-const QAP={};const qaKey=()=>state.view+":"+state.art;
+const QAP={};let UNLOCKED=false;
+function lockForm(n){return `<form id="pwf" class="pwf"><p><b>🔒 Phần riêng của tác giả trang.</b> Bài của ${n} được đọc qua thẻ thư viện nên được khóa bằng mật khẩu.</p><input type="password" autocomplete="current-password" placeholder="Mật khẩu" aria-label="Mật khẩu"><button type="submit">Mở khóa</button><p class="pwmsg meta"></p></form>`}
+const b64=t=>{const b=atob(t),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
+function applyPr(P){["news","feed"].forEach(c=>{const ids={};D[c].forEach(x=>ids[x.id]=1);(P[c]||[]).forEach(x=>{if(!ids[x.id])D[c].push(x)})});Object.keys(P.over||{}).forEach(c=>{const m=P.over[c];(D[c]||[]).forEach(x=>{if(m[x.id])Object.assign(x,m[x.id])})});Object.keys(P.qa||{}).forEach(k=>QAP[k]=P.qa[k])}
+function unlock(pw){
+ if(!(window.crypto&&crypto.subtle&&window.TextEncoder))return Promise.reject(new Error("Trình duyệt này không hỗ trợ giải mã (cần mở bằng https://hatde.me)."));
+ let E;
+ return fetch("data_pr.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw new Error("Chưa có dữ liệu riêng.");return r.json()}).then(e=>{E=e;return crypto.subtle.importKey("raw",new TextEncoder().encode(pw),{name:"PBKDF2"},false,["deriveKey"])})
+ .then(k=>crypto.subtle.deriveKey({name:"PBKDF2",salt:b64(E.salt),iterations:E.iter,hash:"SHA-256"},k,{name:"AES-GCM",length:256},false,["decrypt"]))
+ .then(key=>crypto.subtle.decrypt({name:"AES-GCM",iv:b64(E.iv)},key,b64(E.ct)).catch(()=>{throw new Error("Sai mật khẩu.")}))
+ .then(buf=>{applyPr(JSON.parse(new TextDecoder().decode(buf)));UNLOCKED=true;try{localStorage.setItem("vicpw",pw)}catch(x){}render()});
+}const qaKey=()=>state.view+":"+state.art;
 function mountQA(){const art=document.querySelector("#view .art");if(!art)return;const L=QAP[qaKey()];if(!L||!L.length)return;
  const sec=document.createElement("section");sec.className="qa";sec.innerHTML='<h2>Hỏi đáp</h2><p class="hint">Những câu hỏi tác giả trang đã hỏi trợ lý AI (Claude) về mục này, kèm câu trả lời. Câu trả lời do AI tạo, có thể chưa chính xác.</p>';
  L.forEach(p=>{const q=document.createElement("div");q.className="msg u";q.textContent=p.q;const a=document.createElement("div");a.className="msg a";a.textContent=p.a;
@@ -316,10 +328,12 @@ $("topic").addEventListener("change",e=>{state.topic=e.target.value;try{localSto
 $("clear").addEventListener("click",()=>{state.q="";state.topic="";$("q").value="";$("topic").value="";try{localStorage.removeItem("vicf")}catch(x){}render()});
 $("topics").addEventListener("click",e=>{const b=e.target.closest(".trow");if(!b)return;state.topic=b.dataset.t;$("topic").value=state.topic;if(state.view==="tin-tuc")location.hash="loi-hua";render();document.querySelector(".ctl").scrollIntoView({behavior:"smooth"})});
 
+$("view").addEventListener("submit",e=>{if(e.target.id!=="pwf")return;e.preventDefault();const f=e.target,m=f.querySelector(".pwmsg"),v=f.querySelector("input").value.trim();if(!v)return;m.textContent="Đang mở khóa…";unlock(v).catch(x=>{m.textContent=x.message||"Không mở khóa được."})});
+$("view").addEventListener("click",e=>{if(!e.target.closest("[data-lock]"))return;try{localStorage.removeItem("vicpw")}catch(x){}location.reload()});
 route();
 
 fetch("data.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(j=>{
- D.news=j.news||[];D.feed=j.feed||[];D.promises=j.promises||[];D.bills=j.bills||[];D.parties=j.parties||[];D.meta=j.meta||null;D.parl=j.parliament||null;Object.assign(QAP,j.qa||{});D.loaded=true;render();
+ D.news=j.news||[];D.feed=j.feed||[];D.promises=j.promises||[];D.bills=j.bills||[];D.parties=j.parties||[];D.meta=j.meta||null;D.parl=j.parliament||null;Object.assign(QAP,j.qa||{});D.loaded=true;render();let pw=null;try{pw=localStorage.getItem("vicpw")}catch(x){}if(pw)unlock(pw).catch(()=>{try{localStorage.removeItem("vicpw")}catch(x){}});
 }).catch(e=>{console.error(e);$("upd").textContent="Chưa tải được dữ liệu";$("view").innerHTML='<p class="empty">Không tải được dữ liệu. Hãy thử tải lại trang.</p>'});
 })();
 </script>
